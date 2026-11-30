@@ -201,6 +201,16 @@ payload upgrades keep this directory. Back it up before upgrades or uninstalling
 is **not** bundled or declared as a hard dependency because the Python provider/name/path varies.
 An optional **pure Python** wheelhouse can be bundled with
 `python scripts/build_spk.py --wheels /path/to/wheels`. Native/platform-specific wheels are rejected.
+To reproduce the offline package using Python 3.9 on your build machine:
+
+```sh
+python3.9 -m pip install 'pip<26' wheel
+python3.9 scripts/build_wheels.py
+python3.9 scripts/build_spk.py --wheels dist/wheels
+```
+
+The locally delivered `.spk` was built with these offline wheels; Python 3.9 itself must still
+be installed separately on the NAS. The default source-only build needs PyPI at first start.
 Do not run the script deployment and DSM package simultaneously on the same port/workbook.
 
 ## Development
