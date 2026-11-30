@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+ROOT=${SYNOPKG_PKGDEST:-/var/packages/LoxSkoda/target}
+VAR=${SYNOPKG_PKGVAR:-/var/packages/LoxSkoda/var}
+export LOXSKODA_CONFIG=$VAR/config.json
+export LOXSKODA_STATE_DIR=$VAR/data
+export LOXSKODA_PYTHON=$VAR/venv/bin/python
+case "${1:-status}" in
+    prestart|prestop)
+        exit 0
+        ;;
+    start)
+        if [ ! -x "$LOXSKODA_PYTHON" ]; then
+            PYTHON=$(cat "$VAR/python.path")
+            export PYTHON
+            VENV_DIR=$VAR/venv "$ROOT/scripts/setup.sh" >> "$VAR/data/setup.log" 2>&1
+        fi
+        ;;
+esac
+exec "$ROOT/scripts/service.sh" "${1:-status}"

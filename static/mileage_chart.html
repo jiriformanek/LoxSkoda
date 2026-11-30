@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mileage Chart</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f7f7fa;
+            color: #222;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 40px auto 0 auto;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 2px 16px rgba(0,0,0,0.07);
+            padding: 32px 32px 24px 32px;
+        }
+        h2 {
+            font-size: 2.1em;
+            font-weight: 700;
+            margin-bottom: 0.5em;
+            letter-spacing: 0.01em;
+        }
+        .filter-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 32px 36px;
+            align-items: flex-end;
+            margin-bottom: 18px;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 180px;
+            padding-bottom: 8px;
+            border-right: 1px solid #eee;
+            padding-right: 18px;
+        }
+        .filter-group:last-child {
+            border-right: none;
+        }
+        .filter-title {
+            font-size: 1.02em;
+            font-weight: 600;
+            color: #2d7be5;
+            margin-bottom: 2px;
+        }
+        form#vinForm label {
+            font-size: 1.08em;
+            font-weight: 500;
+            margin-right: 8px;
+        }
+        form#vinForm input[type="text"],
+        form#vinForm input[type="datetime-local"],
+        form#vinForm select {
+            padding: 6px 10px;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            font-size: 1em;
+            background: #f9f9fb;
+            transition: border 0.2s;
+        }
+        form#vinForm input[type="text"]:focus,
+        form#vinForm input[type="datetime-local"]:focus,
+        form#vinForm select:focus {
+            border: 1.5px solid #888;
+            outline: none;
+        }
+        form#vinForm button {
+            padding: 7px 18px;
+            background: #2d7be5;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.08em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 8px;
+        }
+        form#vinForm button:hover {
+            background: #1a5bb8;
+        }
+        form#vinForm input[type="checkbox"] {
+            accent-color: #2d7be5;
+            width: 1.1em;
+            height: 1.1em;
+            margin-right: 4px;
+        }
+        #avg_consumption, #efficiency {
+            margin-top: 18px;
+            font-size: 1.15em;
+            font-weight: 500;
+            color: #2d7be5;
+        }
+        @media (max-width: 900px) {
+            .container { padding: 10px; }
+            .filter-section { flex-direction: column; gap: 18px; }
+            .filter-group { border-right: none; padding-right: 0; min-width: 0; }
+        }
+        .stats-row {
+            display: flex;
+            gap: 32px;
+            margin: 18px 0 0 0;
+        }
+        .stat-badge {
+            background: #f2f7ff;
+            border: 1.5px solid #2d7be5;
+            border-radius: 12px;
+            padding: 18px 32px;
+            font-size: 2.1em;
+            font-weight: 700;
+            color: #2d7be5;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 2px 8px rgba(45,123,229,0.07);
+            min-width: 220px;
+        }
+        .stat-badge .icon {
+            font-size: 1.2em;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Mileage over Time</h2>
+        <form id="vinForm">
+            <div class="filter-section">
+                <div class="filter-group">
+                    <span class="filter-title">Základní</span>
+                    <label for="vin">VIN:</label>
+                    <input type="text" id="vin" name="vin" required value="TMBJH9NY2SF038443">
+                    <button type="submit">Zobrazit graf</button>
+                </div>
+                <div class="filter-group">
+                    <span class="filter-title">Časový interval</span>
+                    <label>Od: <input type="datetime-local" id="from_time"></label>
+                    <label>Do: <input type="datetime-local" id="to_time"></label>
+                </div>
+                <div class="filter-group">
+                    <span class="filter-title">Metriky</span>
+                    <label><input type="checkbox" id="show_km" checked> Najeté km</label>
+                    <label><input type="checkbox" id="show_soc" checked> SOC (%)</label>
+                    <label><input type="checkbox" id="show_range"> Dojezd (km)</label>
+                    <label><input type="checkbox" id="show_charging_power"> Nabíjecí výkon (kW)</label>
+                    <label><input type="checkbox" id="show_outside_temp"> Venkovní teplota (°C)</label>
+                </div>
+                <div class="filter-group">
+                    <span class="filter-title">Seskupení</span>
+                    <label for="group_by">Seskupit podle:</label>
+                    <select id="group_by">
+                        <option value="none">Žádné</option>
+                        <option value="day">Den</option>
+                        <option value="month">Měsíc</option>
+                        <option value="year">Rok</option>
+                    </select>
+                </div>
+            </div>
+        </form>
+        <canvas id="mileageChart" width="1100" height="440"></canvas>
+        <div class="stats-row">
+            <div id="avg_consumption_badge" class="stat-badge"></div>
+            <div id="efficiency_badge" class="stat-badge"></div>
+        </div>
+        <div id="avg_consumption"></div>
+        <div id="efficiency"></div>
+    </div>
+    <script>
+        const form = document.getElementById('vinForm');
+        const ctx = document.getElementById('mileageChart').getContext('2d');
+        let chart = null;
+
+        function parseCzDatetime(str) {
+            // Očekává formát "06/07/2025 17:15:00"
+            if (str instanceof Date) return str;
+            if (!str) return null;
+            if (typeof str === 'object' && str.timestamp) str = str.timestamp;
+            if (typeof str !== 'string') return null;
+            const [day, month, rest] = str.split('/');
+            if (!rest) return null;
+            const [year, time] = rest.split(' ');
+            if (!year || !time) return null;
+            return new Date(`${year}-${month}-${day}T${time}`);
+        }
+
+        function aggregateMainSeries(timeseries, mode) {
+            if (mode === 'none') return timeseries;
+            const groups = {};
+            for (let i = 0; i < timeseries.length; i++) {
+                const d = parseCzDatetime(timeseries[i].timestamp);
+                const key = groupKey(d, mode);
+                if (!groups[key]) {
+                    groups[key] = {
+                        first: timeseries[i],
+                        last: timeseries[i],
+                        socSum: 0,
+                        socCount: 0,
+                        socMin: timeseries[i].soc,
+                        socMax: timeseries[i].soc,
+                        timestamp: d
+                    };
+                }
+                groups[key].last = timeseries[i];
+                if (typeof timeseries[i].soc === 'number') {
+                    groups[key].socSum += timeseries[i].soc;
+                    groups[key].socCount += 1;
+                    if (groups[key].socMin === null || timeseries[i].soc < groups[key].socMin) groups[key].socMin = timeseries[i].soc;
+                    if (groups[key].socMax === null || timeseries[i].soc > groups[key].socMax) groups[key].socMax = timeseries[i].soc;
+                }
+            }
+            // Výstup: pole objektů podle času
+            return Object.values(groups).map(g => {
+                return {
+                    timestamp: g.last.timestamp, // konec období
+                    total_kilometers: g.last.total_kilometers - g.first.total_kilometers, // ujeto v období
+                    soc: g.socCount > 0 ? g.socSum / g.socCount : null,
+                    socMin: g.socMin,
+                    socMax: g.socMax
+                };
+            }).sort((a,b) => a.timestamp - b.timestamp);
+        }
+
+        function getCheckedDatasets(timeseries, labels, groupBy) {
+            const datasets = [];
+            const showKm = document.getElementById('show_km').checked;
+            const showSoc = document.getElementById('show_soc').checked;
+            let kmValues = timeseries.map(item => item.total_kilometers);
+            let kmLabel = 'Total Kilometers';
+            let type = groupBy !== 'none' ? 'bar' : 'line';
+            if (groupBy !== 'none') {
+                kmLabel = 'Najeté km v období';
+                if (showKm) {
+                    datasets.push({
+                        label: kmLabel,
+                        data: timeseries.map(item => item.total_kilometers),
+                        borderColor: 'blue',
+                        backgroundColor: 'rgba(0,0,255,0.5)',
+                        yAxisID: 'y',
+                        type: 'bar',
+                    });
+                }
+                if (showSoc) {
+                    datasets.push({
+                        label: 'Průměrný SOC (%)',
+                        data: timeseries.map(item => item.soc),
+                        backgroundColor: 'rgba(0,128,0,0.5)',
+                        borderColor: 'green',
+                        yAxisID: 'y1',
+                        type: 'bar',
+                    });
+                }
+                // Ostatní datasety v seskupeném režimu nebudou
+                return datasets;
+            }
+            const showRange = document.getElementById('show_range').checked;
+            if (showKm && showRange && kmValues.length > 0) {
+                const offset = kmValues[0];
+                kmValues = kmValues.map(v => v - offset);
+                kmLabel = 'Najeté km (relativně)';
+            }
+            if (showKm) {
+                datasets.push({
+                    label: kmLabel,
+                    data: kmValues,
+                    borderColor: 'blue',
+                    backgroundColor: 'rgba(0,0,0,0)',
+                    fill: false,
+                    yAxisID: 'y',
+                    type: 'line',
+                });
+            }
+            if (showSoc) {
+                datasets.push({
+                    label: 'SOC (%)',
+                    data: timeseries.map(item => item.soc),
+                    borderColor: 'green',
+                    fill: false,
+                    yAxisID: 'y1',
+                    type: 'line',
+                });
+            }
+            if (showRange) {
+                datasets.push({
+                    label: 'Dojezd (km)',
+                    data: timeseries.map(item => item.range),
+                    borderColor: 'orange',
+                    fill: false,
+                    yAxisID: 'y',
+                    type: 'line',
+                });
+            }
+            if (document.getElementById('show_charging_power').checked) {
+                datasets.push({
+                    label: 'Nabíjecí výkon (kW)',
+                    data: timeseries.map(item => item.charging_power),
+                    borderColor: 'red',
+                    fill: false,
+                    yAxisID: 'y3',
+                });
+            }
+            if (document.getElementById('show_outside_temp').checked) {
+                const outsideTemp = timeseries.map(item => item.outside_temperature);
+                datasets.push({
+                    label: 'Venkovní teplota (°C)',
+                    data: outsideTemp,
+                    borderColor: 'brown',
+                    fill: false,
+                    yAxisID: 'y5',
+                    type: groupBy !== 'none' ? 'bar' : 'line',
+                    pointRadius: 2,
+                    spanGaps: false,
+                });
+            }
+            return datasets;
+        }
+
+        function groupKey(date, mode) {
+            if (mode === 'day') {
+                return date.getFullYear() + '-' + (date.getMonth()+1).toString().padStart(2,'0') + '-' + date.getDate().toString().padStart(2,'0');
+            } else if (mode === 'month') {
+                return date.getFullYear() + '-' + (date.getMonth()+1).toString().padStart(2,'0');
+            } else if (mode === 'year') {
+                return date.getFullYear().toString();
+            } else {
+                return null;
+            }
+        }
+
+        function aggregateBy(timeseries, mode) {
+            if (mode === 'none') return timeseries;
+            const batteryCapacity = 77;
+            const groups = {};
+            for (let i = 1; i < timeseries.length; i++) {
+                const d = parseCzDatetime(timeseries[i].timestamp);
+                const key = groupKey(d, mode);
+                const soc1 = timeseries[i-1].soc;
+                const soc2 = timeseries[i].soc;
+                const km1 = timeseries[i-1].total_kilometers;
+                const km2 = timeseries[i].total_kilometers;
+                if (soc1 != null && soc2 != null && km1 != null && km2 != null && km2 > km1) {
+                    if (!groups[key]) {
+                        groups[key] = {deltaSOC: 0, deltaKm: 0, date: d};
+                    }
+                    groups[key].deltaSOC += (soc1 - soc2);
+                    groups[key].deltaKm += (km2 - km1);
+                }
+            }
+            // Výstup: pole objektů {timestamp, avg_consumption, efficiency}
+            return Object.values(groups).map(g => {
+                let avg = null, eff = null;
+                if (g.deltaKm > 0 && g.deltaSOC > 0) {
+                    avg = (g.deltaSOC * batteryCapacity) / g.deltaKm;
+                    eff = 100 / avg;
+                }
+                return {
+                    timestamp: g.date,
+                    avg_consumption: avg,
+                    efficiency: eff
+                };
+            }).sort((a,b) => a.timestamp - b.timestamp);
+        }
+
+        function getScales(groupBy, mainSeries) {
+            if (groupBy === 'none') {
+                return {
+                    x: {
+                        type: 'time',
+                        time: {
+                            tooltipFormat: 'dd.MM.yyyy HH:mm',
+                            displayFormats: {
+                                hour: 'dd.MM.yyyy HH:mm',
+                                minute: 'dd.MM.yyyy HH:mm',
+                                day: 'dd.MM.yyyy',
+                                month: 'MM/yyyy',
+                                year: 'yyyy'
+                            }
+                        },
+                        title: { display: true, text: 'Čas' },
+                        ticks: {
+                            autoSkip: true,
+                            maxTicksLimit: 12,
+                            color: '#222',
+                            font: { size: 14, family: 'Segoe UI, Arial, sans-serif', lineHeight: 1.3 },
+                            align: 'center',
+                            callback: function(value, index, values) {
+                                const date = new Date(value);
+                                const timeStr = date.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+                                const dateStr = date.toLocaleDateString('cs-CZ');
+                                return `${timeStr} ${dateStr}`;
+                            }
+                        }
+                    },
+                    y: {
+                        title: { display: true, text: 'Najeté km / Dojezd (km)' },
+                        position: 'left',
+                    },
+                    y1: {
+                        title: { display: true, text: 'SOC (%)' },
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        min: 0,
+                        max: 100
+                    },
+                    y3: {
+                        title: { display: true, text: 'Nabíjecí výkon (kW)' },
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                    },
+                    y5: {
+                        title: { display: true, text: 'Venkovní teplota (°C)' },
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                    }
+                };
+            } else {
+                // Dynamicky nastav min/max pro SOC
+                let socMin = 0, socMax = 100;
+                if (mainSeries && mainSeries.length > 0) {
+                    socMin = Math.min(...mainSeries.map(item => item.socMin ?? 100));
+                    socMax = Math.max(...mainSeries.map(item => item.socMax ?? 0));
+                    socMin = Math.floor(socMin - 2); // rezerva
+                    socMax = Math.ceil(socMax + 2);
+                    if (socMin < 0) socMin = 0;
+                    if (socMax > 100) socMax = 100;
+                }
+                return {
+                    x: {
+                        type: 'category',
+                        title: { display: true, text: 'Období' },
+                        ticks: {
+                            autoSkip: true,
+                            maxTicksLimit: 12,
+                            color: '#222',
+                            font: { size: 14, family: 'Segoe UI, Arial, sans-serif' },
+                            callback: function(value, index, values) {
+                                // value je string typu YYYY-MM-DD, YYYY-MM, nebo YYYY
+                                if (!value) return '';
+                                if (value.length === 10) { // den
+                                    const [y, m, d] = value.split('-');
+                                    return `${d}.${m}.${y}`;
+                                } else if (value.length === 7) { // měsíc
+                                    const [y, m] = value.split('-');
+                                    return `${m}.${y}`;
+                                } else if (value.length === 4) { // rok
+                                    return value;
+                                }
+                                return value;
+                            }
+                        }
+                    },
+                    y: {
+                        title: { display: true, text: 'Najeté km v období' },
+                        position: 'left',
+                        min: 0
+                    },
+                    y1: {
+                        title: { display: true, text: 'SOC (%)' },
+                        position: 'right',
+                        min: socMin,
+                        max: socMax,
+                        grid: { drawOnChartArea: false }
+                    }
+                };
+            }
+        }
+
+        function renderChart(timeseries) {
+            const groupBy = document.getElementById('group_by').value;
+            let chartType = groupBy === 'none' ? 'line' : 'bar';
+            let labels, datasets;
+            let mainSeries = timeseries;
+            if (groupBy !== 'none') {
+                mainSeries = aggregateMainSeries(timeseries, groupBy);
+            }
+            if (groupBy === 'none') {
+                labels = mainSeries.map(item => parseCzDatetime(item.timestamp));
+                datasets = getCheckedDatasets(mainSeries, labels, groupBy);
+            } else {
+                labels = mainSeries.map(item => item.timestamp);
+                datasets = getCheckedDatasets(mainSeries, labels, groupBy);
+            }
+            if (chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: chartType,
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                color: '#222',
+                                font: { size: 16, family: 'Segoe UI, Arial, sans-serif', weight: 'bold' },
+                                padding: 20
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(40,40,40,0.95)',
+                            titleColor: '#fff',
+                            bodyColor: '#fff',
+                            borderColor: '#888',
+                            borderWidth: 1,
+                            cornerRadius: 6,
+                            padding: 12,
+                            titleFont: { size: 15, weight: 'bold', family: 'Segoe UI, Arial, sans-serif' },
+                            bodyFont: { size: 14, family: 'Segoe UI, Arial, sans-serif' },
+                        }
+                    },
+                    layout: {
+                        padding: 20
+                    },
+                    elements: {
+                        line: {
+                            borderWidth: 2,
+                            borderColor: '#888',
+                        },
+                        point: {
+                            radius: 2,
+                            backgroundColor: '#fff',
+                            borderWidth: 2,
+                            borderColor: '#888',
+                            hoverRadius: 5,
+                        },
+                        bar: {
+                            borderRadius: 8,
+                            borderSkipped: false,
+                        }
+                    },
+                    scales: getScales(groupBy, mainSeries),
+                    grid: {
+                        color: 'rgba(180,180,180,0.2)'
+                    },
+                    scale: {
+                        ticks: {
+                            color: '#222',
+                            font: { size: 14, family: 'Segoe UI, Arial, sans-serif' }
+                        },
+                        grid: {
+                            color: 'rgba(180,180,180,0.2)'
+                        }
+                    },
+                    animation: {
+                        duration: 800,
+                        easing: 'easeOutQuart'
+                    }
+                },
+                plugins: groupBy !== 'none' ? [socErrorBarPlugin(mainSeries)] : []
+            });
+            // Výpočet průměrné spotřeby a efektivity pro celý interval (pouze pokud není agregace)
+            const batteryCapacity = 77; // kWh
+            let totalDeltaSOC = 0;
+            let totalDeltaKm = 0;
+            for (let i = 1; i < timeseries.length; i++) {
+                const soc1 = timeseries[i-1].soc;
+                const soc2 = timeseries[i].soc;
+                const km1 = timeseries[i-1].total_kilometers;
+                const km2 = timeseries[i].total_kilometers;
+                if (soc1 != null && soc2 != null && km1 != null && km2 != null && km2 > km1) {
+                    totalDeltaSOC += (soc1 - soc2);
+                    totalDeltaKm += (km2 - km1);
+                }
+            }
+            let avg = null;
+            if (totalDeltaKm > 0 && totalDeltaSOC > 0) {
+                avg = (totalDeltaSOC * batteryCapacity) / totalDeltaKm;
+            }
+            const avgDiv = document.getElementById('avg_consumption');
+            const effDiv = document.getElementById('efficiency');
+            const avgBadge = document.getElementById('avg_consumption_badge');
+            const effBadge = document.getElementById('efficiency_badge');
+            if (groupBy === 'none' && avg !== null) {
+                avgDiv.textContent = `Průměrná spotřeba za zvolený interval: ${avg.toFixed(2)} kWh/100 km`;
+                effDiv.textContent = `Efektivita za zvolený interval: ${(100/avg).toFixed(2)} km/kWh`;
+                avgBadge.innerHTML = `<span class='icon'>⚡</span> ${avg.toFixed(2)} <span style='font-size:0.5em;font-weight:400;'>kWh/100 km</span>`;
+                effBadge.innerHTML = `<span class='icon'>🚗</span> ${(100/avg).toFixed(2)} <span style='font-size:0.5em;font-weight:400;'>km/kWh</span>`;
+            } else {
+                avgDiv.textContent = '';
+                effDiv.textContent = '';
+                avgBadge.innerHTML = '';
+                effBadge.innerHTML = '';
+            }
+        }
+
+        function filterByTime(timeseries) {
+            const from = document.getElementById('from_time').value;
+            const to = document.getElementById('to_time').value;
+            return timeseries.filter(item => {
+                const d = parseCzDatetime(item.timestamp);
+                let ok = true;
+                if (from) ok = ok && (d >= new Date(from));
+                if (to) ok = ok && (d <= new Date(to));
+                return ok;
+            });
+        }
+
+        form.addEventListener('submit', function(event) {
+            event.preventDefault();
+            const vin = document.getElementById('vin').value;
+            fetch(`/mileage_timeseries/${vin}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.ok) {
+                        const filtered = filterByTime(data.timeseries);
+                        renderChart(filtered);
+                    } else {
+                        alert("Chyba při načítání dat: " + data.error);
+                    }
+                });
+        });
+
+        // Překresli graf při změně checkboxu nebo času
+        ["show_km", "show_soc", "show_range", "show_charging_power", "show_outside_temp", "from_time", "to_time", "group_by"].forEach(id => {
+            document.getElementById(id).addEventListener('change', function() {
+                if (chart && chart.data && chart.data.datasets.length > 0) {
+                    // Při změně filtru načti znovu data z posledního fetchu (ulož si je do proměnné pokud chceš optimalizovat)
+                    // Pro jednoduchost zde necháme uživatele znovu submitnout formulář
+                    form.dispatchEvent(new Event('submit'));
+                }
+            });
+        });
+
+        // Plugin pro error bary (min/max SOC) pouze při seskupení
+        function socErrorBarPlugin(series) {
+            return {
+                id: 'socErrorBar',
+                afterDatasetsDraw(chart) {
+                    const ctx = chart.ctx;
+                    const yAxis = chart.scales.y1;
+                    const xAxis = chart.scales.x;
+                    if (!yAxis || !xAxis) return;
+                    // Najdi dataset pro SOC bary
+                    const socBarDatasetIndex = chart.data.datasets.findIndex(ds => ds.label === 'Průměrný SOC (%)');
+                    if (socBarDatasetIndex === -1) return;
+                    const socBarMeta = chart.getDatasetMeta(socBarDatasetIndex);
+                    series.forEach((item, i) => {
+                        if (item.socMin != null && item.socMax != null) {
+                            const bar = socBarMeta.data[i];
+                            if (!bar) return; // fallback pokud bar není nalezen
+                            // Střed sloupce
+                            const x = bar.x;
+                            // Y souřadnice pro min/max
+                            const yMin = yAxis.getPixelForValue(item.socMin);
+                            const yMax = yAxis.getPixelForValue(item.socMax);
+                            // Čára pouze mezi min a max
+                            ctx.save();
+                            ctx.strokeStyle = '#006400'; // darkgreen
+                            ctx.lineWidth = 3;
+                            ctx.beginPath();
+                            ctx.moveTo(x, yMin);
+                            ctx.lineTo(x, yMax);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    });
+                }
+            };
+        }
+
+        function movingAverage(arr, windowSize) {
+            const result = [];
+            for (let i = 0; i < arr.length; i++) {
+                let sum = 0;
+                let count = 0;
+                for (let j = Math.max(0, i - Math.floor(windowSize/2)); j <= Math.min(arr.length - 1, i + Math.floor(windowSize/2)); j++) {
+                    if (arr[j] != null) {
+                        sum += arr[j];
+                        count++;
+                    }
+                }
+                result.push(count > 0 ? sum / count : null);
+            }
+            return result;
+        }
+    </script>
+</body>
+</html>

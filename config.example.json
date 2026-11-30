@@ -1,0 +1,16 @@
+{
+  "api_key": "",
+  "vins": ["YOUR_17_CHARACTER_VIN"],
+  "host": "0.0.0.0",
+  "port": 8080,
+  "poll_interval_seconds": 300,
+  "cache_ttl_seconds": 300,
+  "max_requests_per_hour": 20,
+  "command_reserve": 4,
+  "request_timeout_seconds": 30,
+  "failure_backoff_seconds": 60,
+  "snapshot_file": "data/car_snapshots.xlsx",
+  "legacy_json_strings": true,
+  "bridge_token": "",
+  "log_level": "INFO"
+}

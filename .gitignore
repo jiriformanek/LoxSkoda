@@ -1,0 +1,15 @@
+.venv/
+.python/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.egg-info/
+config.json
+*.xlsx
+*.log
+*.pid
+data/
+dist/
+skoda-public-api.yaml

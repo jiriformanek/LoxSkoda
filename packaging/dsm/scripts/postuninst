@@ -1,0 +1,3 @@
+#!/bin/sh
+# Package Center owns removal; do not delete user configuration or history here.
+exit 0

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Refresh dependencies on next start, without touching configuration or data.
+set -eu
+if [ -x "$SYNOPKG_PKGVAR/venv/bin/python" ]; then
+    VENV_DIR=$SYNOPKG_PKGVAR/venv PYTHON=$(cat "$SYNOPKG_PKGVAR/python.path") \
+        "$SYNOPKG_PKGDEST/scripts/setup.sh" >> "$SYNOPKG_PKGVAR/data/setup.log" 2>&1
+fi
+exit 0

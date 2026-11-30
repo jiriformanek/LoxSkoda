@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+umask 077
+mkdir -p "$SYNOPKG_PKGVAR/data"
+if [ ! -f "$SYNOPKG_PKGVAR/config.json" ]; then
+    cp "$SYNOPKG_PKGDEST/config.example.json" "$SYNOPKG_PKGVAR/config.json"
+fi
+# Kept outside the versioned payload so configuration and history survive upgrades.
+if [ ! -f "$SYNOPKG_PKGVAR/python.path" ]; then
+    printf '%s\n' /var/packages/Python3.9/target/usr/local/bin/python3.9 > "$SYNOPKG_PKGVAR/python.path"
+fi
+exit 0
