@@ -7,6 +7,14 @@ if [ ! -f "$SYNOPKG_PKGVAR/config.json" ]; then
 fi
 # Kept outside the versioned payload so configuration and history survive upgrades.
 if [ ! -f "$SYNOPKG_PKGVAR/python.path" ]; then
-    printf '%s\n' /var/packages/Python3.9/target/usr/local/bin/python3.9 > "$SYNOPKG_PKGVAR/python.path"
+    PYTHON=$(command -v python3.9 || true)
+    if [ -z "$PYTHON" ]; then PYTHON=/usr/local/bin/python3.9; fi
+    printf '%s\n' "$PYTHON" > "$SYNOPKG_PKGVAR/python.path"
+fi
+PYTHON=$(cat "$SYNOPKG_PKGVAR/python.path")
+if [ -x "$PYTHON" ]; then
+    "$PYTHON" "$SYNOPKG_PKGDEST/scripts/update_dsm_ui.py" \
+        "$SYNOPKG_PKGVAR/config.json" "$SYNOPKG_PKGDEST/ui" \
+        >> "$SYNOPKG_PKGVAR/data/setup.log" 2>&1 || true
 fi
 exit 0

@@ -26,6 +26,7 @@ class Config:
     legacy_json_strings: bool = True
     bridge_token: str = field(default="", repr=False)
     log_level: str = "INFO"
+    source_path: Optional[Path] = field(default=None, init=False, repr=False, compare=False)
 
     @classmethod
     def load(cls, filename: Optional[str] = None) -> "Config":
@@ -38,6 +39,7 @@ class Config:
         cfg = cls(**raw)
         cfg.validate()
         cfg.snapshot_file = str((path.parent / cfg.snapshot_file).resolve())
+        cfg.source_path = path
         return cfg
 
     def validate(self) -> None:
@@ -74,5 +76,11 @@ class Config:
             raise ValueError("legacy_json_strings must be true or false")
         if not isinstance(self.bridge_token, str) or not isinstance(self.host, str):
             raise ValueError("host and bridge_token must be strings")
+        if not self.host.strip():
+            raise ValueError("host must not be empty")
+        if not isinstance(self.snapshot_file, str) or not self.snapshot_file.strip():
+            raise ValueError("snapshot_file must be a non-empty path")
+        if not isinstance(self.log_level, str):
+            raise ValueError("log_level must be a string")
         if self.log_level.upper() not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
             raise ValueError("Invalid log_level")

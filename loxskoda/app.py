@@ -8,13 +8,14 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .api import BridgeError
 from .bridge import Bridge
 from .config import Config
+from .settings import public_settings, save_settings
 
 
 def create_app(config: Optional[Config] = None, bridge: Optional[Bridge] = None, polling=True):
@@ -32,6 +33,9 @@ def create_app(config: Optional[Config] = None, bridge: Optional[Bridge] = None,
                     await task
 
     async def authorize(request: Request, x_bridge_token: Optional[str] = Header(default=None)):
+        # The HTML contains no configuration; it lets users enter their token.
+        if request.method == "GET" and request.url.path == "/settings":
+            return
         expected = request.app.state.config.bridge_token
         if expected and not hmac.compare_digest(x_bridge_token or "", expected):
             raise BridgeError(401, "Invalid or missing X-Bridge-Token")
@@ -68,6 +72,46 @@ def create_app(config: Optional[Config] = None, bridge: Optional[Bridge] = None,
     @app.get("/stats")
     async def stats(request: Request):
         return request.app.state.bridge.stats()
+
+    @app.get("/settings", include_in_schema=False)
+    async def settings_page():
+        return FileResponse(
+            Path(__file__).parent / "web" / "settings.html",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @app.get("/settings/config")
+    async def get_settings(request: Request):
+        return JSONResponse(
+            public_settings(request.app.state.config), headers={"Cache-Control": "no-store"}
+        )
+
+    @app.put("/settings/config")
+    async def put_settings(request: Request):
+        # Custom header and JSON prevent cross-site HTML forms from changing settings.
+        if request.headers.get("x-loxskoda-settings") != "1":
+            raise BridgeError(403, "Settings requests require X-LoxSkoda-Settings: 1")
+        origin = request.headers.get("origin")
+        if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+            raise BridgeError(403, "Cross-origin settings changes are not allowed")
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise BridgeError(415, "Settings must be sent as application/json")
+        if len(await request.body()) > 32768:
+            raise BridgeError(413, "Settings payload is too large")
+        try:
+            changes = await request.json()
+        except ValueError as exc:
+            raise BridgeError(422, "Invalid settings JSON") from exc
+        save_settings(request.app.state.config, changes)
+        return {
+            "ok": 1,
+            "restart_required": True,
+            "message": "Configuration saved. Restart LoxSkoda from DSM Package Center to apply changes.",
+        }
 
     @app.get("/car_data/{vin}")
     async def car_data(request: Request, vin: str):

@@ -1,0 +1,12 @@
+{
+  ".url": {
+    "com.loxskoda.Settings": {
+      "type": "url",
+      "icon": "images/loxskoda_{0}.png",
+      "title": "LoxSkoda",
+      "desc": "Vehicle bridge settings",
+      "url": "3rdparty/LoxSkoda/index.html",
+      "allUsers": false
+    }
+  }
+}

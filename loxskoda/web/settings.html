@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoxSkoda settings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#182b29;font:16px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:40px auto;padding:0 24px 60px}h1{margin-bottom:4px}p{color:#4b625e}
+section{background:white;border:1px solid #d5e0dc;border-radius:12px;padding:24px;margin:20px 0}
+h2{margin:0 0 16px;font-size:20px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+label{display:block;font-weight:600}small{display:block;font-weight:400;color:#516b64;margin-top:5px}
+input,textarea,select{width:100%;margin-top:6px;padding:10px;border:1px solid #9aafa8;border-radius:5px;font:inherit}
+input[type=checkbox]{width:auto;margin-right:8px}button{background:#17684f;color:white;border:0;border-radius:6px;padding:11px 20px;font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}#message{white-space:pre-wrap;padding:14px;border-radius:6px;background:#e4eeea}
+#message.error{background:#ffe5e1;color:#8b261b}a{color:#17684f}#credentials{display:flex;gap:12px;align-items:end}#credentials label{flex:1}
+@media(max-width:600px){.grid{grid-template-columns:1fr}#credentials{display:block}}
+</style>
+<main>
+<h1>LoxSkoda settings</h1>
+<p>Changes are saved to your configuration file. Restart the package in DSM to apply them.</p>
+<section><div id="credentials"><label>Current bridge token
+<input id="access-token" type="password" autocomplete="off" placeholder="Leave empty if authentication is disabled"></label>
+<button id="load" type="button">Load settings</button></div>
+<small>This is the local bridge token, separate from your Škoda API key. It stays in this page's memory.</small></section>
+<div id="message" role="status" aria-live="polite">Loading settings…</div>
+<form id="settings" hidden>
+<section><h2>Vehicle access</h2><div class="grid">
+<label>VINs<textarea id="vins" rows="3" required></textarea><small>One VIN per line.</small></label>
+<label>Replace Škoda API key<input id="api_key" type="password" autocomplete="new-password"><small id="api-key-status">Leave blank to keep the current key.</small></label>
+</div></section>
+<section><h2>Polling and request limits</h2><div class="grid">
+<label>Background poll interval (seconds)<input id="poll_interval_seconds" type="number" min="1" max="86400" required><small>Fetches data even when nobody calls the bridge.</small></label>
+<label>Cache lifetime (seconds)<input id="cache_ttl_seconds" type="number" min="1" max="86400" required><small>Expired reads may trigger another fetch.</small></label>
+<label>Maximum requests per hour / VIN<input id="max_requests_per_hour" type="number" min="1" required><small>Reads and commands share this limit. Škoda may impose a lower quota.</small></label>
+<label>Requests reserved for commands<input id="command_reserve" type="number" min="0" required></label>
+<label>Request timeout (seconds)<input id="request_timeout_seconds" type="number" min="1" max="86400" required></label>
+<label>Failure backoff (seconds)<input id="failure_backoff_seconds" type="number" min="1" max="86400" required></label>
+</div></section>
+<section><h2>Service and history</h2><div class="grid">
+<label>Listen address<input id="host" required><small>0.0.0.0 allows access from the LAN; 127.0.0.1 allows local access only.</small></label>
+<label>HTTP port<input id="port" type="number" min="1" max="65535" required><small>After restart, use this port to open settings and the REST API.</small></label>
+<label>Excel snapshot file<input id="snapshot_file" required><small>Relative paths use the configuration file's directory.</small></label>
+<label>Log level<select id="log_level"><option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option><option>CRITICAL</option></select></label>
+</div><p><label><input id="legacy_json_strings" type="checkbox">Legacy JSON strings for existing Loxone parsing</label></p></section>
+<section><h2>Bridge authentication</h2>
+<p id="token-status"></p><label>Replace bridge token<input id="bridge_token" type="password" autocomplete="new-password"><small>Leave blank to keep the current token. Clients must send X-Bridge-Token when it is enabled.</small></label>
+<p><label><input id="clear_bridge_token" type="checkbox">Remove the current bridge token (disable authentication)</label></p>
+<small>The DSM shortcut does not add DSM login protection to the bridge. With no bridge token, clients with network access can read and change settings.</small>
+</section>
+<button id="save" type="submit">Save configuration</button>
+<p><a href="/docs" target="_blank" rel="noopener">REST API documentation</a> · <a href="/static/mileage_chart.html" target="_blank" rel="noopener">Mileage chart</a></p>
+</form>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const numbers=['port','poll_interval_seconds','cache_ttl_seconds','max_requests_per_hour','command_reserve','request_timeout_seconds','failure_backoff_seconds'];
+let fields=[];
+function message(text,error=false){el('message').textContent=text;el('message').className=error?'error':'';}
+function headers(){return {'Content-Type':'application/json','X-LoxSkoda-Settings':'1','X-Bridge-Token':el('access-token').value};}
+async function load(){
+  el('load').disabled=true;
+  try{
+    const response=await fetch('/settings/config',{headers:headers(),cache:'no-store'});
+    const data=await response.json();if(!response.ok)throw Error(data.error||'Cannot load settings');
+    fields=Object.keys(data.settings);
+    for(const [key,value] of Object.entries(data.settings)){
+      if(key==='legacy_json_strings')el(key).checked=value;
+      else el(key).value=key==='vins'?value.join('\n'):value;
+    }
+    for(const name of ['api_key','bridge_token']){el(name).value='';el(name).disabled=data.environment_managed.includes(name);}
+    el('clear_bridge_token').checked=false;el('clear_bridge_token').disabled=data.environment_managed.includes('bridge_token');
+    el('api-key-status').textContent=(data.api_key_configured?'An API key is configured. ':'No API key is configured. ')+(el('api_key').disabled?'Managed by environment variable.':'Leave blank to keep it.');
+    el('token-status').textContent=data.bridge_token_configured?'Bridge token is enabled.':'Bridge authentication is disabled.';
+    el('settings').hidden=false;message('Settings loaded. Secret values are never sent back to the browser.');
+  }catch(error){el('settings').hidden=true;message(error.message,true);}
+  finally{el('load').disabled=false;}
+}
+el('load').addEventListener('click',load);
+el('settings').addEventListener('submit',async event=>{
+  event.preventDefault();el('save').disabled=true;
+  try{
+    const data={};for(const key of fields){data[key]=key==='legacy_json_strings'?el(key).checked:key==='vins'?el(key).value.split(/[\s,]+/).filter(Boolean):numbers.includes(key)?Number(el(key).value):el(key).value;}
+    for(const name of ['api_key','bridge_token'])if(!el(name).disabled)data[name]=el(name).value;
+    data.clear_bridge_token=el('clear_bridge_token').checked;
+    const response=await fetch('/settings/config',{method:'PUT',headers:headers(),body:JSON.stringify(data)});
+    const result=await response.json();if(!response.ok)throw Error(result.error||'Save failed');
+    message(result.message);el('api_key').value='';el('bridge_token').value='';
+  }catch(error){message(error.message,true);}finally{el('save').disabled=false;}
+});
+load();
+</script>
+</html>

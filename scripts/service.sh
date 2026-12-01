@@ -24,6 +24,9 @@ case "${1:-status}" in
         exec "$PYTHON" -m loxskoda --config "$CONFIG"
         ;;
     start)
+        # Capture validation and shell errors even before the daemon is launched.
+        exec >> "$LOGFILE" 2>&1
+        printf '\nStarting LoxSkoda: %s\n' "$(date)"
         if running; then printf 'Already running: %s\n' "$pid"; exit 0; fi
         # mkdir provides a portable lock across competing start invocations.
         lock=$STATE_DIR/start.lock

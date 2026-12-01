@@ -2,11 +2,37 @@
 
 import argparse
 import io
+import struct
 import tarfile
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def icon(size):
+    """Produce a small code-drawn bridge icon for the DSM application shortcut."""
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            a, b = x / size, y / size
+            beam = 0.18 <= a <= 0.82 and 0.43 <= b <= 0.53
+            pillar = (0.23 <= a <= 0.33 or 0.67 <= a <= 0.77) and 0.30 <= b <= 0.75
+            rows.extend((244, 250, 247) if beam or pillar else (23, 104, 79))
+
+    def chunk(name, data):
+        return (
+            struct.pack("!I", len(data)) + name + data + struct.pack("!I", zlib.crc32(name + data))
+        )
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack("!IIBBBBB", size, size, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(rows)))
+        + chunk(b"IEND", b"")
+    )
 
 
 def add(archive, path, name):
@@ -28,7 +54,7 @@ def add(archive, path, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheels", type=Path, help="Optional directory of py3-none-any wheels")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist/LoxSkoda-0.1.0.spk")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/LoxSkoda-0.2.0.spk")
     args = parser.parse_args()
     if args.wheels:
         wheels = list(args.wheels.glob("*.whl"))
@@ -58,6 +84,13 @@ def main():
                 add(archive, path, name)
         if args.wheels:
             add(archive, args.wheels, "wheels")
+        add(archive, ROOT / "packaging/dsm/ui", "ui")
+        for size in (16, 24, 32, 48, 64, 72, 256):
+            data = icon(size)
+            member = tarfile.TarInfo("ui/images/loxskoda_" + str(size) + ".png")
+            member.size = len(data)
+            member.mode = 0o644
+            archive.addfile(member, io.BytesIO(data))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(args.output, "w") as archive:
         add(archive, ROOT / "packaging/dsm/INFO", "INFO")

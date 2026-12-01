@@ -49,6 +49,25 @@ The original mileage chart needs internet access to its Chart.js CDN dependencie
 
 ## Configuration
 
+Open **LoxSkoda** from the DSM main menu or Package Center's **Open** button to launch
+the settings page. The launcher uses the configured service port when available; you can also
+enter it manually. From any browser, open `http://NAS_ADDRESS:PORT/settings` directly.
+The package must be running and listening on a LAN interface.
+
+The settings page can edit VINs, API key, polling/cache intervals, request limits, timeouts,
+listen address/port, Excel path, log level, response format, and bridge authentication.
+Existing secrets are never returned to the browser. Leave replacement password fields empty
+to keep their values. If a bridge token is enabled, enter the **current bridge token** before
+loading settings. Environment-managed credentials cannot be changed through the page.
+Saving validates and atomically updates the existing configuration file; **restart the package
+from DSM Package Center** to apply changes. Until restart, the old token and settings remain active.
+If the port changes, use the new port after restarting. The UI does not create a replacement
+configuration in demo mode.
+
+The DSM shortcut is shown to DSM administrators; direct bridge access still uses the configured
+bridge token, not DSM login. With an empty bridge token, network clients can read and modify
+configuration. Use the same trusted-LAN access rules as the vehicle command API.
+
 All paths in the configuration are relative to the **configuration file**, regardless of the
 service working directory. Restart the service after editing configuration.
 
@@ -175,7 +194,7 @@ For token-protected statistics, set `LOXSKODA_BRIDGE_TOKEN` in the script's envi
 
 ## Synology DSM: package
 
-A **DSM 7 unsigned package scaffold** is included. It runs under a package account using
+A **DSM 7 unsigned package** is included. It runs under a package account using
 `conf/privilege`, following the [Synology package layout](https://help.synology.com/developer-guide/synology_package/introduction.html).
 Build on any machine with Python:
 
@@ -183,18 +202,25 @@ Build on any machine with Python:
 python scripts/build_spk.py
 ```
 
-Output: `dist/LoxSkoda-0.1.0.spk`. Install through **Package Center > Manual Install**.
+Output: `dist/LoxSkoda-0.2.0.spk`. Install through **Package Center > Manual Install**.
 This is a local package scaffold, not Synology-signed or tested on a physical NAS. Installation,
 runtime paths, package-user filesystem permissions, start/stop, and upgrade must be verified
 on the target DSM version before replacing the current service.
 
 After installation and **before starting**:
 
-1. Edit `/var/packages/LoxSkoda/var/config.json`: API key, VIN(s), listen port, timings, quota.
-2. Set `/var/packages/LoxSkoda/var/python.path` to your installed **Python 3.9** executable.
+1. For the first installation, edit `/var/packages/LoxSkoda/var/config.json`: API key and VIN(s).
+   Once the service is running, further changes can be made from its DSM settings page.
+2. Check `/var/packages/LoxSkoda/var/python.path`: installation detects `python3.9` and falls
+   back to `/usr/local/bin/python3.9`. Set it to your actual Python 3.9 executable if needed.
 3. Ensure these files are readable by the `LoxSkoda` package user; keep the API key private.
 4. Start from Package Center. The first start creates a virtual environment and installs dependencies;
    online mode needs PyPI access. Check `var/data/setup.log` if initialization fails.
+
+To upgrade an existing installation, back up `var/config.json` and the workbook, then select
+the newer `.spk` using **Manual Install** without uninstalling the old package. Existing
+configuration, Python path, and history are retained. The DSM main menu gains a LoxSkoda shortcut.
+Startup validation errors are now captured in `var/data/loxskoda.log` as well.
 
 Config, virtual environment, logs, and workbook live under the package's persistent `var` directory;
 payload upgrades keep this directory. Back it up before upgrades or uninstalling. A runtime package

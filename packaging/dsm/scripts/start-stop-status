@@ -15,6 +15,8 @@ case "${1:-status}" in
             export PYTHON
             VENV_DIR=$VAR/venv "$ROOT/scripts/setup.sh" >> "$VAR/data/setup.log" 2>&1
         fi
+        "$LOXSKODA_PYTHON" "$ROOT/scripts/update_dsm_ui.py" "$LOXSKODA_CONFIG" "$ROOT/ui" \
+            >> "$VAR/data/setup.log" 2>&1 || true
         ;;
 esac
 exec "$ROOT/scripts/service.sh" "${1:-status}"
