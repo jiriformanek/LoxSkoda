@@ -3,14 +3,11 @@
 <title>LoxSkoda</title><style>
 body{font:16px/1.5 system-ui,sans-serif;background:#f3f6f5;color:#182b29;margin:0;padding:40px 20px}
 main{max-width:520px;margin:auto;background:white;border-radius:12px;padding:32px}input,button{font:inherit;padding:10px;border-radius:5px}
-input{border:1px solid #9aafa8;width:120px}button{background:#17684f;color:white;border:0;cursor:pointer}p{color:#4b625e}
+input{border:1px solid #9aafa8;width:100%;margin:6px 0 16px}button{background:#17684f;color:white;border:0;cursor:pointer}p{color:#4b625e}
 </style><main><h1>LoxSkoda</h1><p>Open the bridge settings using its configured HTTP port.</p>
-<form id="open"><label>Bridge port <input id="port" type="number" min="1" max="65535" value="8080" required></label>
+<form id="open"><label>NAS address <input id="host" type="text" autocomplete="off" placeholder="NAS LAN IP or hostname" required></label>
+<label>Bridge port <input id="port" type="number" min="1" max="65535" value="8080" required></label>
 <p><button>Open settings</button></p></form>
-<p>The package must be running. If you changed the port, enter the new one here. The settings page uses the bridge token when configured.</p></main>
-<script>
-fetch('connection.json',{cache:'no-store'}).then(r=>r.json()).then(data=>{if(Number.isInteger(data.port))document.getElementById('port').value=data.port;}).catch(()=>{});
-document.getElementById('open').addEventListener('submit',event=>{
-event.preventDefault();const url=new URL(location.href);url.protocol='http:';url.port=document.getElementById('port').value;url.pathname='/settings';url.search='';url.hash='';location.assign(url.href);
-});
-</script></html>
+<p>The package must be running. If you changed the port, enter the new one here. The settings page uses the bridge token when configured.</p>
+<p id="connection-note">Connect from your LAN or VPN. QuickConnect relay does not provide the bridge's custom HTTP port.</p></main>
+<script src="launcher.js"></script></html>

@@ -13,5 +13,6 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+      - run: node --test tests/*.cjs
       - run: for file in scripts/*.sh packaging/dsm/scripts/*; do sh -n "$file"; done
       - run: python scripts/build_spk.py

@@ -51,7 +51,9 @@ The original mileage chart needs internet access to its Chart.js CDN dependencie
 
 Open **LoxSkoda** from the DSM main menu or Package Center's **Open** button to launch
 the settings page. The launcher uses the configured service port when available; you can also
-enter it manually. From any browser, open `http://NAS_ADDRESS:PORT/settings` directly.
+enter it manually. The NAS address can also be edited. Direct QuickConnect names that embed a
+local IPv4 address default to that LAN address; custom-port access requires LAN or VPN connectivity.
+From any browser, open `http://NAS_ADDRESS:PORT/settings` directly.
 The package must be running and listening on a LAN interface.
 
 The settings page can edit VINs, API key, polling/cache intervals, request limits, timeouts,
@@ -202,7 +204,7 @@ Build on any machine with Python:
 python scripts/build_spk.py
 ```
 
-Output: `dist/LoxSkoda-0.2.0.spk`. Install through **Package Center > Manual Install**.
+Output: `dist/LoxSkoda-0.2.1.spk`. Install through **Package Center > Manual Install**.
 This is a local package scaffold, not Synology-signed or tested on a physical NAS. Installation,
 runtime paths, package-user filesystem permissions, start/stop, and upgrade must be verified
 on the target DSM version before replacing the current service.

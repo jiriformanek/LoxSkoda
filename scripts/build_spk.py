@@ -54,7 +54,7 @@ def add(archive, path, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheels", type=Path, help="Optional directory of py3-none-any wheels")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist/LoxSkoda-0.2.0.spk")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/LoxSkoda-0.2.1.spk")
     args = parser.parse_args()
     if args.wheels:
         wheels = list(args.wheels.glob("*.whl"))

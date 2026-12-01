@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loxskoda"
-version = "0.2.0"
+version = "0.2.1"
 description = "Official Skoda Public API bridge for Loxone and Synology DSM"
 requires-python = ">=3.9"
 dependencies = ["fastapi>=0.115,<0.116", "pydantic>=1.10.22,<2", "uvicorn>=0.34,<0.35", "openpyxl>=3.1.5,<3.2"]

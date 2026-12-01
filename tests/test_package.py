@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tarfile
 from pathlib import Path
+from urllib.parse import urljoin
 
 import pytest
 
@@ -40,7 +41,15 @@ def test_dsm_package_layout_and_private_data_exclusion(tmp_path):
             assert "loxskoda/web/settings.html" in names
             assert "ui/config" in names and "ui/index.html" in names
             ui = json.load(payload.extractfile("ui/config"))[".url"]["com.loxskoda.Settings"]
-            assert ui["url"] == "3rdparty/LoxSkoda/index.html"
+            assert (
+                urljoin("https://nas.example:5001/", ui["url"])
+                == "https://nas.example:5001/webman/3rdparty/LoxSkoda/index.html"
+            )
+            assert (
+                urljoin("https://nas.example:5001/webman/index.cgi", ui["url"])
+                == "https://nas.example:5001/webman/3rdparty/LoxSkoda/index.html"
+            )
+            assert "ui/launcher.js" in names
             assert not ui["allUsers"]
             assert payload.extractfile("ui/images/loxskoda_64.png").read().startswith(b"\x89PNG")
             assert "requirements.lock" in names
