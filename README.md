@@ -5,8 +5,6 @@ and Loxone. It replaces the old `myskoda` library and username/password login wi
 shares a per-vehicle cache between callers, polls in the background, and appends Excel history.
 
 Source: [jiriformanek/LoxSkoda](https://github.com/jiriformanek/LoxSkoda).
-The original project at `../myskoda` is left untouched. No credentials or existing vehicle history
-are included in this repository. Contract checked against public API **1.2.0** on 2026-11-30.
 
 ## Quick start
 
